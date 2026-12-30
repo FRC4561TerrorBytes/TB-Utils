@@ -35,7 +35,8 @@ This script will pull all of the matches for a team at a given event
 4. Access your videos in folder you cloned TB-Utils into
 
 ## getAllAutos
-This script will pull all of the autonomous runs for a team at a given event
+This script will pull all of the autonomous runs for a team at a given event. Run this on a Computer with a dedicated GPU, it will take too long to run on other PCs.
+
 1. Clone the repo
 2. run `pip install -r requirements.txt`
 3. Type `Python scripts/getAllAutos.py -t $teamKey -y $yearkey` into a terminal window, with an event key formatted like `2027` and team key like `frc4561` where the event and team number are specified. This data is available on [TheBlueAlliance](thebluealliance.com) in the URL for the page for any match. 

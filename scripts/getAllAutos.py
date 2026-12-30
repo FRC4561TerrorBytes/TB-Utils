@@ -88,29 +88,39 @@ def concatenateVideoFiles(videos, output_path):
 
     parent_folder = os.path.dirname(output_path) or "."
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    fd, concat_list_path = tempfile.mkstemp(suffix=".txt", dir=parent_folder)
     temp_output_path = None
 
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as concat_list:
-            for video in videos:
-                escaped_video = video.replace("\\", "/").replace("'", "'\\''")
-                concat_list.write("file '" + escaped_video + "'\n")
-
         fd, temp_output_path = tempfile.mkstemp(suffix=".mp4", dir=parent_folder)
         os.close(fd)
 
         command = [
             ffmpeg,
             "-y",
-            "-f", "concat",
-            "-safe", "0",
-            "-i", concat_list_path,
+        ]
+        for video in videos:
+            command.extend(["-i", video])
+
+        filters = []
+        for index in range(len(videos)):
+            filters.append(
+                "[{0}:v:0]scale=1280:720:force_original_aspect_ratio=decrease,"
+                "pad=1280:720:(ow-iw)/2:(oh-ih)/2,"
+                "fps=30,setsar=1,setpts=PTS-STARTPTS,format=yuv420p[v{0}]".format(index)
+            )
+        concat_inputs = "".join("[v{0}]".format(index) for index in range(len(videos)))
+        filters.append(concat_inputs + "concat=n={0}:v=1:a=0[outv]".format(len(videos)))
+
+        command.extend([
+            "-filter_complex", ";".join(filters),
+            "-map", "[outv]",
+            "-an",
+            "-r", "30",
             "-c:v", "libx264",
-            "-c:a", "aac",
+            "-preset", "medium",
             "-movflags", "+faststart",
             temp_output_path
-        ]
+        ])
 
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         os.replace(temp_output_path, output_path)
@@ -120,8 +130,6 @@ def concatenateVideoFiles(videos, output_path):
         print("Could not concatenate videos: " + error.stderr.decode(errors="replace").strip())
         return False
     finally:
-        if os.path.exists(concat_list_path):
-            os.remove(concat_list_path)
         if temp_output_path and os.path.exists(temp_output_path):
             os.remove(temp_output_path)
 
