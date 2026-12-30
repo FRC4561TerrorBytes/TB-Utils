@@ -34,6 +34,13 @@ This script will pull all of the matches for a team at a given event
 3. Type `Python scripts/getMatchVideo.py -t $teamKey -e $eventKey` into a terminal window, with an event key formatted like `2025nccmp` and team key like `frc4561` where the event and team number are specified. This data is available on [TheBlueAlliance](thebluealliance.com) in the URL for the page for any match. 
 4. Access your videos in folder you cloned TB-Utils into
 
+## getAllAutos
+This script will pull all of the autonomous runs for a team at a given event
+1. Clone the repo
+2. run `pip install -r requirements.txt`
+3. Type `Python scripts/getAllAutos.py -t $teamKey -y $yearkey` into a terminal window, with an event key formatted like `2027` and team key like `frc4561` where the event and team number are specified. This data is available on [TheBlueAlliance](thebluealliance.com) in the URL for the page for any match. 
+4. Access the videos in the $teamkey-autos folder
+
 ## NTCountdown
 
 1. Clone the repo

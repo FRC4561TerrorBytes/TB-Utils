@@ -1,20 +1,27 @@
 import requests
 import argparse
-from scripts.getMatchVideo import downloadVideo, getVideoURL, HEADERS
+from getMatchVideo import downloadVideo, getVideoURL, HEADERS
 
 def getMatchKeys(eventKey, teamKey):
     url = "https://www.thebluealliance.com/api/v3/team/" + teamKey + "/event/" + eventKey + "/matches"
-    matches = requests.get(url, headers=HEADERS).json()
-    
-    if len(matches) == 0:
+    response = requests.get(url, headers=HEADERS)
+    response.raise_for_status()
+    matches = response.json()
+
+    if not isinstance(matches, list):
+        raise RuntimeError("Unexpected response from The Blue Alliance: " + str(matches))
+
+    if not matches:
         print("No matches available")
-        return
-    
+        return []
+
     keys = []
 
     for match in matches:
+        if not isinstance(match, dict) or 'key' not in match:
+            raise RuntimeError("Unexpected match data from The Blue Alliance")
         keys.append(match['key'])
-    
+
     return keys
 
 
@@ -28,4 +35,4 @@ if __name__ == "__main__":
     matches = getMatchKeys(args.eventKey.lower(), args.teamKey.lower())
 
     for match in matches:
-        downloadVideo(getVideoURL(match))
+        downloadVideo(getVideoURL(match), output_folder=args.teamKey.lower())
