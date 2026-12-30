@@ -17,6 +17,11 @@ def getMatchKeys(teamKey, year):
 
     return matches
 
+def getEventKey(matchKey):
+    if not isinstance(matchKey, str):
+        return None
+    return matchKey.split("_", 1)[0]
+
 def splitVideos(folder):
     if not os.path.isdir(folder):
         print("No video folder found: " + folder)
@@ -30,53 +35,61 @@ def splitVideos(folder):
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
-    for filename in os.listdir(folder):
-        if not filename.lower().endswith(".mp4"):
-            continue
+    event_folders = sorted(
+        os.path.join(folder, name)
+        for name in os.listdir(folder)
+        if os.path.isdir(os.path.join(folder, name))
+    )
+    if not event_folders:
+        event_folders = [folder]
 
-        input_path = os.path.join(folder, filename)
-        output_path = os.path.join(output_folder, filename)
-        fd, temp_path = tempfile.mkstemp(suffix=".mp4", dir=output_folder)
-        os.close(fd)
+    for event_folder in event_folders:
+        event_name = os.path.basename(event_folder)
+        event_output_folder = event_folder if event_folder == folder else os.path.join(output_folder, event_name)
+        if event_folder != folder:
+            os.makedirs(event_output_folder, exist_ok=True)
 
-        command = [
-            ffmpeg,
-            "-y",
-            "-i", input_path,
-            "-ss", "3",
-            "-to", "30",
-            "-c:v", "libx264",
-            "-c:a", "aac",
-            "-movflags", "+faststart",
-            temp_path
-        ]
+        for filename in os.listdir(event_folder):
+            if not filename.lower().endswith(".mp4"):
+                continue
 
-        try:
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            os.replace(temp_path, output_path)
-            print("Trimmed " + filename + " to " + output_path)
-        except subprocess.CalledProcessError as error:
-            print("Could not trim " + filename + ": " + error.stderr.decode(errors="replace").strip())
-        finally:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
+            input_path = os.path.join(event_folder, filename)
+            output_path = os.path.join(event_output_folder, filename)
+            fd, temp_path = tempfile.mkstemp(suffix=".mp4", dir=event_output_folder)
+            os.close(fd)
+
+            command = [
+                ffmpeg,
+                "-y",
+                "-i", input_path,
+                "-ss", "5",
+                "-to", "30",
+                "-c:v", "libx264",
+                "-c:a", "aac",
+                "-movflags", "+faststart",
+                temp_path
+            ]
+
+            try:
+                subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                os.replace(temp_path, output_path)
+                print("Trimmed " + filename + " to " + output_path)
+            except subprocess.CalledProcessError as error:
+                print("Could not trim " + filename + ": " + error.stderr.decode(errors="replace").strip())
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
 
     concatenateVideos(output_folder, team_name)
 
-def concatenateVideos(output_folder, team_name):
-    videos = sorted(
-        os.path.join(output_folder, filename)
-        for filename in os.listdir(output_folder)
-        if filename.lower().endswith(".mp4")
-    )
+def concatenateVideoFiles(videos, output_path):
     if not videos:
-        print("No trimmed videos found to concatenate")
-        return
+        return False
 
-    parent_folder = os.path.dirname(output_folder) or "."
-    output_path = os.path.join(parent_folder, team_name + "-autos.mp4")
+    parent_folder = os.path.dirname(output_path) or "."
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     fd, concat_list_path = tempfile.mkstemp(suffix=".txt", dir=parent_folder)
+    temp_output_path = None
 
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as concat_list:
@@ -102,14 +115,43 @@ def concatenateVideos(output_folder, team_name):
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         os.replace(temp_output_path, output_path)
         print("Concatenated videos into " + output_path)
+        return True
     except subprocess.CalledProcessError as error:
         print("Could not concatenate videos: " + error.stderr.decode(errors="replace").strip())
+        return False
     finally:
         if os.path.exists(concat_list_path):
             os.remove(concat_list_path)
-        temp_output_path = locals().get("temp_output_path")
         if temp_output_path and os.path.exists(temp_output_path):
             os.remove(temp_output_path)
+
+def concatenateVideos(output_folder, team_name):
+    event_outputs = []
+
+    for event_name in sorted(os.listdir(output_folder)):
+        event_folder = os.path.join(output_folder, event_name)
+        if not os.path.isdir(event_folder):
+            continue
+
+        event_videos = sorted(
+            os.path.join(event_folder, filename)
+            for filename in os.listdir(event_folder)
+            if filename.lower().endswith(".mp4")
+        )
+        if not event_videos:
+            continue
+
+        event_output = os.path.join(output_folder, event_name + "-autos.mp4")
+        if concatenateVideoFiles(event_videos, event_output):
+            event_outputs.append(event_output)
+
+    if not event_outputs:
+        print("No trimmed videos found to concatenate")
+        return
+
+    parent_folder = os.path.dirname(output_folder) or "."
+    team_output = os.path.join(parent_folder, team_name + "-autos.mp4")
+    concatenateVideoFiles(event_outputs, team_output)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Process a match key.")
@@ -124,6 +166,9 @@ if __name__ == "__main__":
 
     for match in matches:
         if isinstance(match, str):
-            downloadVideo(getVideoURL(match), output_folder=team_key)
+            event_key = getEventKey(match)
+            if event_key:
+                event_folder = os.path.join(team_key, event_key)
+                downloadVideo(getVideoURL(match), output_folder=event_folder)
 
     splitVideos(team_key)
