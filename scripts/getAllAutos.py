@@ -61,6 +61,55 @@ def splitVideos(folder):
             if os.path.exists(temp_path):
                 os.remove(temp_path)
 
+    concatenateVideos(output_folder, team_name)
+
+def concatenateVideos(output_folder, team_name):
+    videos = sorted(
+        os.path.join(output_folder, filename)
+        for filename in os.listdir(output_folder)
+        if filename.lower().endswith(".mp4")
+    )
+    if not videos:
+        print("No trimmed videos found to concatenate")
+        return
+
+    parent_folder = os.path.dirname(output_folder) or "."
+    output_path = os.path.join(parent_folder, team_name + "-autos.mp4")
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    fd, concat_list_path = tempfile.mkstemp(suffix=".txt", dir=parent_folder)
+
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as concat_list:
+            for video in videos:
+                escaped_video = video.replace("\\", "/").replace("'", "'\\''")
+                concat_list.write("file '" + escaped_video + "'\n")
+
+        fd, temp_output_path = tempfile.mkstemp(suffix=".mp4", dir=parent_folder)
+        os.close(fd)
+
+        command = [
+            ffmpeg,
+            "-y",
+            "-f", "concat",
+            "-safe", "0",
+            "-i", concat_list_path,
+            "-c:v", "libx264",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            temp_output_path
+        ]
+
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        os.replace(temp_output_path, output_path)
+        print("Concatenated videos into " + output_path)
+    except subprocess.CalledProcessError as error:
+        print("Could not concatenate videos: " + error.stderr.decode(errors="replace").strip())
+    finally:
+        if os.path.exists(concat_list_path):
+            os.remove(concat_list_path)
+        temp_output_path = locals().get("temp_output_path")
+        if temp_output_path and os.path.exists(temp_output_path):
+            os.remove(temp_output_path)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Process a match key.")
@@ -72,7 +121,7 @@ if __name__ == "__main__":
 
     team_key = args.teamKey.lower()
     matches = getMatchKeys(team_key, args.year)
-    
+
     for match in matches:
         if isinstance(match, str):
             downloadVideo(getVideoURL(match), output_folder=team_key)
