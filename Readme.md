@@ -2,13 +2,21 @@
 
 Basic scripts and evergreen utilities that are interesting and potentially useful. RIO log downloader and countdown scripts copied from Spectrum 3847
 
-## CopyRIOLogs
+## Copy Systemcore Logs
 To run this script, do the following steps
 
 1. Clone the repo
-2. run `pip install -r requirements.txt`
-3. Type `Python scripts/CopyRIOLogs.py` into a terminal window and press enter
-4. Access your data logs in folder you cloned TB-Utils into
+2. For the Python version, run `pip install -r requirements.txt`. The PowerShell version requires the Windows OpenSSH Client (`ssh.exe` and `scp.exe`); SSH key authentication is recommended to avoid a password prompt for each copied file.
+3. Run `Python scripts/CopySCLogs.py` or, on Windows, `powershell -ExecutionPolicy Bypass -File scripts\CopySCLogs.ps1`
+4. Access your data logs in `C:\Users\Documents\FRCLogs`
+
+## Automatic RIO log copying on Windows
+
+Run `scripts\WatchSCConnection.ps1` to monitor `systemcore@robot.local` for an SSH connection. The watcher runs the PowerShell log copier when port 22 becomes reachable, then waits for a disconnect before watching for the next connection.
+
+To start it automatically at sign-in, create a shortcut in the Windows Startup folder (`shell:startup`) with this target, replacing the path with your local clone location:
+
+`powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\path\to\TB-Utils\scripts\WatchRIOConnection.ps1"`
 
 ## getMatchVideo
 To get the video from a given match, do the following steps
