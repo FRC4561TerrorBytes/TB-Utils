@@ -39,7 +39,7 @@ This script will pull all of the autonomous runs for a team at a given event. Ru
 
 1. Clone the repo
 2. run `pip install -r requirements.txt`
-3. Type `Python scripts/getAllAutos.py -t $teamKey -y $yearkey` into a terminal window, with an event key formatted like `2027` and team key like `frc4561` where the event and team number are specified. This data is available on [TheBlueAlliance](thebluealliance.com) in the URL for the page for any match. 
+3. Type `Python scripts/getAllAutos.py -t $teamKey -y $yearkey` to pull and concatenate videos for every event in a year, or add `-e $eventKey` to process only one event, for example `Python scripts/getAllAutos.py -t frc4561 -e 2026nccmp`. Team keys like `frc4561` and event keys like `2026nccmp` are available on [TheBlueAlliance](thebluealliance.com).
 4. Access the videos in the $teamkey-autos folder
 
 ## NTCountdown
